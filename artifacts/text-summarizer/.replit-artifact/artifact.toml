@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "AI Text Summarizer"
+version = "1.0.0"
+id = "artifacts/text-summarizer"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19042
+
+[services.development]
+run = "pnpm --filter @workspace/text-summarizer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/text-summarizer", "run", "build" ]
+publicDir = "artifacts/text-summarizer/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19042"
+BASE_PATH = "/"

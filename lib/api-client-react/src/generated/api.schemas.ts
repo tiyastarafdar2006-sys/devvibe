@@ -8,3 +8,104 @@
 export interface HealthStatus {
   status: string;
 }
+
+/**
+ * The type of input being provided
+ */
+export type SummarizeRequestInputType =
+  (typeof SummarizeRequestInputType)[keyof typeof SummarizeRequestInputType];
+
+export const SummarizeRequestInputType = {
+  text: "text",
+  url: "url",
+} as const;
+
+/**
+ * The desired output format for the summary
+ */
+export type SummarizeRequestFormat =
+  (typeof SummarizeRequestFormat)[keyof typeof SummarizeRequestFormat];
+
+export const SummarizeRequestFormat = {
+  paragraph: "paragraph",
+  bullets: "bullets",
+} as const;
+
+/**
+ * Desired summary length/detail level
+ */
+export type SummarizeRequestLength =
+  (typeof SummarizeRequestLength)[keyof typeof SummarizeRequestLength];
+
+export const SummarizeRequestLength = {
+  short: "short",
+  medium: "medium",
+  detailed: "detailed",
+} as const;
+
+export interface SummarizeRequest {
+  /** The type of input being provided */
+  inputType: SummarizeRequestInputType;
+  /** The text content or URL to summarize */
+  content: string;
+  /** The desired output format for the summary */
+  format?: SummarizeRequestFormat;
+  /** Desired summary length/detail level */
+  length?: SummarizeRequestLength;
+}
+
+export interface SummarizeResponse {
+  id: number;
+  summary: string;
+  format: string;
+  inputType: string;
+  originalWordCount: number;
+  summaryWordCount: number;
+  reductionPercent: number;
+  createdAt: string;
+}
+
+export interface Summary {
+  id: number;
+  summary: string;
+  format: string;
+  inputType: string;
+  originalWordCount: number;
+  summaryWordCount: number;
+  reductionPercent: number;
+  createdAt: string;
+  /** @nullable */
+  contentSnippet?: string | null;
+}
+
+export interface ListSummariesResponse {
+  summaries: Summary[];
+  total: number;
+}
+
+export type SummaryStatsInputTypeBreakdown = {
+  text: number;
+  url: number;
+};
+
+export type SummaryStatsFormatBreakdown = {
+  paragraph: number;
+  bullets: number;
+};
+
+export interface SummaryStats {
+  totalSummaries: number;
+  avgReductionPercent: number;
+  totalWordsProcessed: number;
+  inputTypeBreakdown: SummaryStatsInputTypeBreakdown;
+  formatBreakdown: SummaryStatsFormatBreakdown;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export type ListSummariesParams = {
+  limit?: number;
+  offset?: number;
+};

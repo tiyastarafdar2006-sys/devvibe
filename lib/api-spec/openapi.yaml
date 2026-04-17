@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: summarize
+    description: Text summarization operations
+  - name: history
+    description: Summary history operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,122 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /summarize:
+    post:
+      operationId: summarizeText
+      tags: [summarize]
+      summary: Summarize text content
+      description: Accepts text, file content, or URL and returns an AI-generated summary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SummarizeRequest"
+      responses:
+        "200":
+          description: Summary generated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummarizeResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /summaries:
+    get:
+      operationId: listSummaries
+      tags: [history]
+      summary: List recent summaries
+      description: Returns paginated history of all generated summaries
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of summaries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListSummariesResponse"
+
+  /summaries/{id}:
+    get:
+      operationId: getSummary
+      tags: [history]
+      summary: Get a specific summary
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Summary found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+        "404":
+          description: Summary not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteSummary
+      tags: [history]
+      summary: Delete a summary
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /summaries/stats:
+    get:
+      operationId: getSummaryStats
+      tags: [history]
+      summary: Get summary statistics
+      description: Returns stats such as total count, average word reduction, and input type breakdown
+      responses:
+        "200":
+          description: Stats retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummaryStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +154,143 @@ components:
       required:
         - status
 
+    SummarizeRequest:
+      type: object
+      properties:
+        inputType:
+          type: string
+          enum: [text, url]
+          description: The type of input being provided
+        content:
+          type: string
+          description: The text content or URL to summarize
+        format:
+          type: string
+          enum: [paragraph, bullets]
+          default: paragraph
+          description: The desired output format for the summary
+        length:
+          type: string
+          enum: [short, medium, detailed]
+          default: medium
+          description: Desired summary length/detail level
+      required:
+        - inputType
+        - content
+
+    SummarizeResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        summary:
+          type: string
+        format:
+          type: string
+        inputType:
+          type: string
+        originalWordCount:
+          type: integer
+        summaryWordCount:
+          type: integer
+        reductionPercent:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - summary
+        - format
+        - inputType
+        - originalWordCount
+        - summaryWordCount
+        - reductionPercent
+        - createdAt
+
+    Summary:
+      type: object
+      properties:
+        id:
+          type: integer
+        summary:
+          type: string
+        format:
+          type: string
+        inputType:
+          type: string
+        originalWordCount:
+          type: integer
+        summaryWordCount:
+          type: integer
+        reductionPercent:
+          type: integer
+        createdAt:
+          type: string
+        contentSnippet:
+          type: ["string", "null"]
+      required:
+        - id
+        - summary
+        - format
+        - inputType
+        - originalWordCount
+        - summaryWordCount
+        - reductionPercent
+        - createdAt
+
+    ListSummariesResponse:
+      type: object
+      properties:
+        summaries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Summary"
+        total:
+          type: integer
+      required:
+        - summaries
+        - total
+
+    SummaryStats:
+      type: object
+      properties:
+        totalSummaries:
+          type: integer
+        avgReductionPercent:
+          type: integer
+        totalWordsProcessed:
+          type: integer
+        inputTypeBreakdown:
+          type: object
+          properties:
+            text:
+              type: integer
+            url:
+              type: integer
+          required:
+            - text
+            - url
+        formatBreakdown:
+          type: object
+          properties:
+            paragraph:
+              type: integer
+            bullets:
+              type: integer
+          required:
+            - paragraph
+            - bullets
+      required:
+        - totalSummaries
+        - avgReductionPercent
+        - totalWordsProcessed
+        - inputTypeBreakdown
+        - formatBreakdown
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

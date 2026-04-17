@@ -14,3 +14,109 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Accepts text, file content, or URL and returns an AI-generated summary
+ * @summary Summarize text content
+ */
+export const summarizeTextBodyFormatDefault = `paragraph`;
+export const summarizeTextBodyLengthDefault = `medium`;
+
+export const SummarizeTextBody = zod.object({
+  inputType: zod
+    .enum(["text", "url"])
+    .describe("The type of input being provided"),
+  content: zod.string().describe("The text content or URL to summarize"),
+  format: zod
+    .enum(["paragraph", "bullets"])
+    .default(summarizeTextBodyFormatDefault)
+    .describe("The desired output format for the summary"),
+  length: zod
+    .enum(["short", "medium", "detailed"])
+    .default(summarizeTextBodyLengthDefault)
+    .describe("Desired summary length\/detail level"),
+});
+
+export const SummarizeTextResponse = zod.object({
+  id: zod.number(),
+  summary: zod.string(),
+  format: zod.string(),
+  inputType: zod.string(),
+  originalWordCount: zod.number(),
+  summaryWordCount: zod.number(),
+  reductionPercent: zod.number(),
+  createdAt: zod.string(),
+});
+
+/**
+ * Returns paginated history of all generated summaries
+ * @summary List recent summaries
+ */
+export const listSummariesQueryLimitDefault = 20;
+export const listSummariesQueryOffsetDefault = 0;
+
+export const ListSummariesQueryParams = zod.object({
+  limit: zod.coerce.number().default(listSummariesQueryLimitDefault),
+  offset: zod.coerce.number().default(listSummariesQueryOffsetDefault),
+});
+
+export const ListSummariesResponse = zod.object({
+  summaries: zod.array(
+    zod.object({
+      id: zod.number(),
+      summary: zod.string(),
+      format: zod.string(),
+      inputType: zod.string(),
+      originalWordCount: zod.number(),
+      summaryWordCount: zod.number(),
+      reductionPercent: zod.number(),
+      createdAt: zod.string(),
+      contentSnippet: zod.string().nullish(),
+    }),
+  ),
+  total: zod.number(),
+});
+
+/**
+ * @summary Get a specific summary
+ */
+export const GetSummaryParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetSummaryResponse = zod.object({
+  id: zod.number(),
+  summary: zod.string(),
+  format: zod.string(),
+  inputType: zod.string(),
+  originalWordCount: zod.number(),
+  summaryWordCount: zod.number(),
+  reductionPercent: zod.number(),
+  createdAt: zod.string(),
+  contentSnippet: zod.string().nullish(),
+});
+
+/**
+ * @summary Delete a summary
+ */
+export const DeleteSummaryParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * Returns stats such as total count, average word reduction, and input type breakdown
+ * @summary Get summary statistics
+ */
+export const GetSummaryStatsResponse = zod.object({
+  totalSummaries: zod.number(),
+  avgReductionPercent: zod.number(),
+  totalWordsProcessed: zod.number(),
+  inputTypeBreakdown: zod.object({
+    text: zod.number(),
+    url: zod.number(),
+  }),
+  formatBreakdown: zod.object({
+    paragraph: zod.number(),
+    bullets: zod.number(),
+  }),
+});

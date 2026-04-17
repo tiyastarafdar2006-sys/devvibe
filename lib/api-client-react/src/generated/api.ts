@@ -5,18 +5,30 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus } from "./api.schemas";
+import type {
+  ErrorResponse,
+  HealthStatus,
+  ListSummariesParams,
+  ListSummariesResponse,
+  SummarizeRequest,
+  SummarizeResponse,
+  Summary,
+  SummaryStats,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -92,6 +104,435 @@ export function useHealthCheck<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getHealthCheckQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Accepts text, file content, or URL and returns an AI-generated summary
+ * @summary Summarize text content
+ */
+export const getSummarizeTextUrl = () => {
+  return `/api/summarize`;
+};
+
+export const summarizeText = async (
+  summarizeRequest: SummarizeRequest,
+  options?: RequestInit,
+): Promise<SummarizeResponse> => {
+  return customFetch<SummarizeResponse>(getSummarizeTextUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(summarizeRequest),
+  });
+};
+
+export const getSummarizeTextMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof summarizeText>>,
+    TError,
+    { data: BodyType<SummarizeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof summarizeText>>,
+  TError,
+  { data: BodyType<SummarizeRequest> },
+  TContext
+> => {
+  const mutationKey = ["summarizeText"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof summarizeText>>,
+    { data: BodyType<SummarizeRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return summarizeText(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SummarizeTextMutationResult = NonNullable<
+  Awaited<ReturnType<typeof summarizeText>>
+>;
+export type SummarizeTextMutationBody = BodyType<SummarizeRequest>;
+export type SummarizeTextMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Summarize text content
+ */
+export const useSummarizeText = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof summarizeText>>,
+    TError,
+    { data: BodyType<SummarizeRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof summarizeText>>,
+  TError,
+  { data: BodyType<SummarizeRequest> },
+  TContext
+> => {
+  return useMutation(getSummarizeTextMutationOptions(options));
+};
+
+/**
+ * Returns paginated history of all generated summaries
+ * @summary List recent summaries
+ */
+export const getListSummariesUrl = (params?: ListSummariesParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/summaries?${stringifiedParams}`
+    : `/api/summaries`;
+};
+
+export const listSummaries = async (
+  params?: ListSummariesParams,
+  options?: RequestInit,
+): Promise<ListSummariesResponse> => {
+  return customFetch<ListSummariesResponse>(getListSummariesUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListSummariesQueryKey = (params?: ListSummariesParams) => {
+  return [`/api/summaries`, ...(params ? [params] : [])] as const;
+};
+
+export const getListSummariesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSummaries>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListSummariesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSummaries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSummariesQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSummaries>>> = ({
+    signal,
+  }) => listSummaries(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSummaries>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListSummariesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSummaries>>
+>;
+export type ListSummariesQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List recent summaries
+ */
+
+export function useListSummaries<
+  TData = Awaited<ReturnType<typeof listSummaries>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListSummariesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listSummaries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListSummariesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get a specific summary
+ */
+export const getGetSummaryUrl = (id: number) => {
+  return `/api/summaries/${id}`;
+};
+
+export const getSummary = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Summary> => {
+  return customFetch<Summary>(getGetSummaryUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSummaryQueryKey = (id: number) => {
+  return [`/api/summaries/${id}`] as const;
+};
+
+export const getGetSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSummary>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSummaryQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSummary>>> = ({
+    signal,
+  }) => getSummary(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSummary>>
+>;
+export type GetSummaryQueryError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Get a specific summary
+ */
+
+export function useGetSummary<
+  TData = Awaited<ReturnType<typeof getSummary>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSummary>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSummaryQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Delete a summary
+ */
+export const getDeleteSummaryUrl = (id: number) => {
+  return `/api/summaries/${id}`;
+};
+
+export const deleteSummary = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteSummaryUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteSummaryMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSummary>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSummary>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteSummary"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSummary>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteSummary(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSummaryMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteSummary>>
+>;
+
+export type DeleteSummaryMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Delete a summary
+ */
+export const useDeleteSummary = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSummary>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSummary>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteSummaryMutationOptions(options));
+};
+
+/**
+ * Returns stats such as total count, average word reduction, and input type breakdown
+ * @summary Get summary statistics
+ */
+export const getGetSummaryStatsUrl = () => {
+  return `/api/summaries/stats`;
+};
+
+export const getSummaryStats = async (
+  options?: RequestInit,
+): Promise<SummaryStats> => {
+  return customFetch<SummaryStats>(getGetSummaryStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSummaryStatsQueryKey = () => {
+  return [`/api/summaries/stats`] as const;
+};
+
+export const getGetSummaryStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSummaryStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSummaryStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSummaryStatsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSummaryStats>>> = ({
+    signal,
+  }) => getSummaryStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSummaryStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSummaryStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSummaryStats>>
+>;
+export type GetSummaryStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get summary statistics
+ */
+
+export function useGetSummaryStats<
+  TData = Awaited<ReturnType<typeof getSummaryStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSummaryStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSummaryStatsQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
