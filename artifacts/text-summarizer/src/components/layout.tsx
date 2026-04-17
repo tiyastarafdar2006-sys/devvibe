@@ -1,5 +1,37 @@
 import { Link, useLocation } from "wouter";
-import { BookOpen, History } from "lucide-react";
+import { BookOpen, History, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return <div className="h-9 w-9" />;
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+      aria-label="Toggle dark mode"
+      className="text-muted-foreground hover:text-foreground"
+    >
+      {resolvedTheme === "dark" ? (
+        <Sun className="h-4 w-4" />
+      ) : (
+        <Moon className="h-4 w-4" />
+      )}
+    </Button>
+  );
+}
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -16,7 +48,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               Distill
             </span>
           </Link>
-          <nav className="ml-auto flex items-center gap-4 md:gap-6">
+          <nav className="ml-auto flex items-center gap-2 md:gap-4">
             <Link
               href="/"
               className={`text-sm font-medium transition-colors hover:text-primary ${
@@ -34,6 +66,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <History className="h-4 w-4" />
               History
             </Link>
+            <ThemeToggle />
           </nav>
         </div>
       </header>
